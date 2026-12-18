@@ -255,7 +255,7 @@ KIND_IMPACT = {
     ("defense_evasion", "T1562.001"): "Defender skips the attacker's files and folders, or parts of it are off. "
                                       "Their tools can run with no block and no alert.",
     ("defense_evasion", "T1562.004"): "The firewall lets in connections it blocked before, such as remote logins. The "
-                                      "attacker can reach the server directly, without the web site.",
+                                      "attacker can reach the server directly on the opened ports.",
     ("defense_evasion", "T1070.001"): "The event logs are wiped. What the attacker did before is harder to trace.",
 }
 
@@ -264,7 +264,7 @@ KIND_IMPACT = {
 # pattern it matches, or to the last row when it matches none, and the row's name is followed by the names of the
 # tools seen in its lines, such as "Print Spooler Abuse (PrintSpoofer)". A tool name of None is matched but not
 # shown. An impact or tactic of None means the activity's own. A row with no lines is not shown.
-CHECK_IMPACT = ("The attacker checked whether the website's account can be turned into SYSTEM. A yes usually comes "
+CHECK_IMPACT = ("The attacker checked whether the oracle.exe account can be turned into SYSTEM. A yes usually comes "
                 "just before one of these tools is run.")
 SPLIT_BY_TOOL = {
     "privilege_escalation_tool": [
@@ -1079,8 +1079,8 @@ def write_html(hosts, commands, tactics, techniques, manifest, path, dataset=Non
                        f"<td class='num'>{count_cell(len(hs), top_spread, C.TIER[r['family']])}</td><td class='num'>{cust:,}</td></tr>")
         out.append("</tbody></table></div>")
     out.append("</section>")
-    out.append(f"<details class='sources'><summary>Data sources</summary><p>Sophos data lake: commands started by IIS "
-               f"Oracle database server processes, and our detections on those servers, {e(start)} to {e(end)} UTC.</p></details>")
+    out.append(f"<details class='sources'><summary>Data sources</summary><p>Sophos data lake: commands started by "
+               f"oracle.exe processes (CVE-2026-127507 post-compromise), and our detections on those servers, {e(start)} to {e(end)} UTC.</p></details>")
 
     # The look of report.html: Inter, a white page, a sticky section bar and ruled tables, with colour for the
     # stages (rose, amber, slate) and the protection outcomes (green, blue, red). Each colour has its name beside it.
