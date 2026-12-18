@@ -38,5 +38,23 @@ WHERE
     AND ingestion_timestamp >= from_iso8601_timestamp(<FromDateISO>)
     AND ingestion_timestamp <= from_iso8601_timestamp(<ToDateISO>)
     AND LOWER(parent_name) = 'oracle.exe'
+    AND (
+        -- Command execution
+        LOWER(name) IN ('cmd.exe', 'powershell.exe', 'pwsh.exe', 'wscript.exe', 'cscript.exe', 'mshta.exe')
+        -- LOLBins / Proxy execution
+        OR LOWER(name) IN ('rundll32.exe', 'regsvr32.exe', 'msiexec.exe', 'installutil.exe', 'regasm.exe', 'regsvcs.exe', 'msbuild.exe', 'wmic.exe', 'forfiles.exe')
+        -- Payload download / transfer
+        OR LOWER(name) IN ('certutil.exe', 'bitsadmin.exe', 'curl.exe', 'wget.exe', 'ftp.exe', 'tftp.exe')
+        -- Reconnaissance
+        OR LOWER(name) IN ('whoami.exe', 'hostname.exe', 'ipconfig.exe', 'systeminfo.exe', 'tasklist.exe', 'net.exe', 'net1.exe', 'nltest.exe', 'quser.exe', 'query.exe', 'dsquery.exe', 'nslookup.exe')
+        -- Lateral movement / Remote execution
+        OR LOWER(name) IN ('psexec.exe', 'paexec.exe', 'winrs.exe', 'mstsc.exe', 'ssh.exe', 'plink.exe')
+        -- Persistence / System modification
+        OR LOWER(name) IN ('schtasks.exe', 'sc.exe', 'reg.exe', 'netsh.exe', 'vssadmin.exe', 'bcdedit.exe', 'wevtutil.exe')
+        -- Additional interpreters
+        OR LOWER(name) IN ('python.exe', 'pythonw.exe', 'perl.exe', 'ruby.exe', 'java.exe', 'javaw.exe', 'bash.exe')
+        -- Safety net: catch novel/renamed tools Sophos ML flagged as suspicious
+        OR ml_score > 50
+    )
 ORDER BY time DESC
 LIMIT 1000000

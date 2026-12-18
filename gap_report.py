@@ -36,6 +36,7 @@ Output, in runs/<window>/reports/. Every file name starts with the day the windo
 import csv
 import json
 import re
+import shutil
 import subprocess
 import sys
 from collections import Counter, defaultdict
@@ -1037,6 +1038,11 @@ def main():
     write_csvs(ranked, out, pre)
     write_unblocked_hosts(unblocked, all_hosts, out, pre)
     write_removed(removed, out, pre)
+    # Copy hunting leads (rare oracle.exe child processes) into the reports folder for easy access.
+    leads_src = dataset / "hunting_leads.csv"
+    if leads_src.exists():
+        shutil.copy2(leads_src, out / f"{pre}hunting_leads.csv")
+        print(f"Hunting leads copied to reports: {out / f'{pre}hunting_leads.csv'}")
     subprocess.run([sys.executable, str(HERE / "md_to_html.py"), str(out / f"{pre}report.md"), str(out / f"{pre}report.html")], check=True)
     tiers = Counter(int(h["tier"]) for h in ranked)
     no_case = sum(1 for h in ranked if h["case_created"] == "no")

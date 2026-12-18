@@ -121,7 +121,7 @@ def render(state, types, categories, notes):
         for r in state["windows"][w]["rows"]:
             by_key.setdefault((r["category"], r["type"], RENAMED.get((r["type"], r["subtype"]), r["subtype"])), {})[w] = r
     L = ["# NemesOracle global impact analysis", "",
-         f"What attackers did under `oracle.exe` after the exploit (CVE-2026-142748), what it gives them, how widespread it has been and how to find it, "
+         f"What attackers did under `oracle.exe` after the exploit (CVE-2026-127507), what it gives them, how widespread it has been and how to find it, "
          f"over every window analysed so far: {len(windows)} windows from {state['windows'][windows[0]]['start'] or windows[0]} to {state['windows'][windows[-1]]['end'] or windows[-1]}, "
          f"{len(all_servers):,} exploited servers. It is written again by every run of `impact_assessment.py`; a window run again replaces its earlier entry. "
          "Windows may overlap, so servers and customers are counted once. Each window's own report (`impact_assessment.md`) has the table and every rule.", "",

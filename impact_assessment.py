@@ -1,5 +1,5 @@
 """
-Impact assessment of each type of command attackers ran after a NemesOracle exploit (CVE-2026-142748).
+Impact assessment of each type of command attackers ran after a NemesOracle exploit (CVE-2026-127507).
 
 One row per subtype, grouped by type, as in the "What attackers did" table of command_report.py, in two tables: what is left to deal with
 after the vulnerability is patched (Requiring further action) and what is over with the patch (Transient activities):
@@ -816,7 +816,7 @@ def report(rows, label, manifest, d, csv_name="impact_machines.csv"):
     n_srv, n_cust = len(d.hosts), len({h["customer_id"] for h in d.hosts.values()})
     L = [f"# NemesOracle impact assessment: {label}", "",
          f"Window {manifest.get('window_start_utc', '?')} to {manifest.get('window_end_utc', '?')} UTC. What each type of command attackers ran under `oracle.exe` "
-         f"after the exploit (CVE-2026-142748) gives them, how common it is, and how to find it. {plural(n_srv, 'exploited server')} in {plural(n_cust, 'customer')}.", "",
+         f"after the exploit (CVE-2026-127507) gives them, how common it is, and how to find it. {plural(n_srv, 'exploited server')} in {plural(n_cust, 'customer')}.", "",
          "Rows are the *What attackers did* rows of the analyzer's `command_report.py`. The **Type** is the part of an attack, the **Subtype** the row in it: an activity of the "
          "classifier (`classifier.py`), or for persistence, lateral movement and defense evasion the kind of it, for privilege escalation the method, and for secret theft, credential dumping "
          "and account creation what was taken or made. The types, in the order of an attack:", ""]
