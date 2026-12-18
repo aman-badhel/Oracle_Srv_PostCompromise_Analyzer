@@ -148,7 +148,7 @@ def bullet(text):
 
 # ---- facts for the opening band, all read from report.md ----
 title = next(l[2:] for l in lines if l.startswith("# "))
-PAGE_TITLE = "NemesIIS Hunting: Gap Analysis Report"
+PAGE_TITLE = "Oracle Post-Compromise: Gap Analysis Report · CVE-2026-127507"
 hero = f'<header class="top band"><div class="wrap"><h1>{html.escape(PAGE_TITLE)}</h1></div></header>'
 
 # ---- body ----
