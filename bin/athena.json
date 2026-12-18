@@ -1,0 +1,10 @@
+[
+  { "profile": "athena-hammer", "region": "us-west-2",      "id": "294d5646-6a40-4ae5-bf8c-6c86d4e402bc", "resource_type": "AWS_IAM_ROLE", "display_name": "[Hammer Production Operators] CloudProd-RO" },
+  { "profile": "athena-hammer", "region": "us-east-2",      "id": "294d5646-6a40-4ae5-bf8c-6c86d4e402bc", "resource_type": "AWS_IAM_ROLE", "display_name": "[Hammer Production Operators] CloudProd-RO" },
+  { "profile": "athena-hammer", "region": "eu-west-1",      "id": "294d5646-6a40-4ae5-bf8c-6c86d4e402bc", "resource_type": "AWS_IAM_ROLE", "display_name": "[Hammer Production Operators] CloudProd-RO" },
+  { "profile": "athena-hammer", "region": "eu-central-1",   "id": "294d5646-6a40-4ae5-bf8c-6c86d4e402bc", "resource_type": "AWS_IAM_ROLE", "display_name": "[Hammer Production Operators] CloudProd-RO" },
+  { "profile": "athena-yul",    "region": "ca-central-1",   "id": "b9ad50a2-1fa2-49c5-b1e5-416bbea7e31a", "resource_type": "AWS_IAM_ROLE", "display_name": "[CPG-PROD-stn100yul-ca-central-1] CloudProd-RO" },
+  { "profile": "athena-hnd",    "region": "ap-northeast-1", "id": "86a37b71-9de4-4e8d-b6a3-b8ff8f026aaf", "resource_type": "AWS_IAM_ROLE", "display_name": "[CPG-PROD-stn100hnd-ap-northeast-1] CloudProd-RO" },
+  { "profile": "athena-bom",    "region": "ap-south-1",     "id": "da8f7ca4-a905-4fb4-95b6-54c20a0009ee", "resource_type": "AWS_IAM_ROLE", "display_name": "[CPG-PROD-stn100bom-ap-south-1] CloudProd-RO" },
+  { "profile": "athena-syd",    "region": "ap-southeast-2", "id": "b54826a2-1662-4fc7-8add-e1ba7f7c149d", "resource_type": "AWS_IAM_ROLE", "display_name": "[CPG-PROD-stn100syd-ap-southeast-2] CloudProd-RO" }
+]

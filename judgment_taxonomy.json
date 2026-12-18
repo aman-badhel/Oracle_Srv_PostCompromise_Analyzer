@@ -1,0 +1,87 @@
+{
+ "about": "The rows ai_judge.py asks the model to fill in, in page order. Each has a name and what it covers; the model writes the evidence rules and the text, and may add rows of its own, marked new. Edit this file to change the rows.",
+ "stolen": [
+  {
+   "name": "Machine keys",
+   "covers": "ASP.NET machine keys (validationKey, decryptionKey) and the .NET config files that hold the default ones, such as machine.config."
+  },
+  {
+   "name": "Passwords, API keys and connection strings in site files",
+   "covers": "Credentials kept in the web application's own files: web.config, appsettings, .env, wp-config, JSON settings and config backups, found by reading the files or searching them for passwords, keys and connection strings."
+  },
+  {
+   "name": "IIS server configuration",
+   "covers": "applicationHost.config, which lists every site, its folders and the accounts its app pools run as, read whole or searched (for example for physicalPath)."
+  },
+  {
+   "name": "Cloud credentials",
+   "covers": "Cloud keys and tokens read from the instance metadata service (AWS, Azure, Google, OpenStack) or from credential files (.aws, gcloud, kube)."
+  },
+  {
+   "name": "API and AI keys in environment variables",
+   "covers": "Secrets read from the process environment: environment variables listed or searched for keys, tokens and passwords."
+  },
+  {
+   "name": "Saved logins for code and file servers",
+   "covers": "Saved credentials for code, package and file-transfer services: .git-credentials, SSH private keys, .npmrc, Docker config, .pgpass, FileZilla and WinSCP."
+  },
+  {
+   "name": "Saved Windows logins and registry passwords",
+   "covers": "Saved Windows logins listed (cmdkey /list, vaultcmd) and passwords searched for in the registry, such as the Winlogon DefaultPassword."
+  },
+  {
+   "name": "Windows passwords",
+   "covers": "Windows credential material: LSASS memory dumps and copies of the SAM, SECURITY or SYSTEM registry hives."
+  },
+  {
+   "name": "Database contents",
+   "covers": "Data read out of a database with a SQL client or a dump tool, using logins the attacker found."
+  },
+  {
+   "name": "Files sent to attacker servers",
+   "covers": "Files uploaded from the server to a server the attacker runs."
+  }
+ ],
+ "capabilities": [
+  {
+   "name": "Keep access after a clean-up",
+   "covers": "Ways back in that survive patching and removal of the obvious files: scheduled tasks, services, new accounts, web shells, a stolen machine key."
+  },
+  {
+   "name": "Take full control of the server",
+   "covers": "Becoming SYSTEM, for example with potato tools or PrintSpoofer."
+  },
+  {
+   "name": "Run any program they like",
+   "covers": "The attacker's own programs and scripts running, including ones that take orders from a command server."
+  },
+  {
+   "name": "Read, change or delete the customer's databases",
+   "covers": "Direct evidence of going after a database: SQL clients run against it, searches for connection strings, xp_cmdshell. Reading or searching site files alone does not count."
+  },
+  {
+   "name": "Use the customer's cloud account",
+   "covers": "Cloud keys and tokens taken from the server."
+  },
+  {
+   "name": "Use the customer's paid API and AI services",
+   "covers": "API keys and tokens for paid services, AI services among them, read from environment variables or site files."
+  },
+  {
+   "name": "Move on to other machines",
+   "covers": "Mapping the internal network, dumping Windows passwords, opening tunnels or reaching other machines."
+  },
+  {
+   "name": "Leak the customer's data",
+   "covers": "Data leaving the server: every line of the exfiltration family (uploads, including upload scripts written in pieces with echo, and data such as query results read back through the web shell), and any other upload to a server the attacker runs."
+  },
+  {
+   "name": "Make money from the server",
+   "covers": "Coin mining, or preparing ransomware (for example deleting backups)."
+  },
+  {
+   "name": "Work unseen",
+   "covers": "Turning off or weakening protection and logging: Defender exclusions, firewall changes, cleared logs."
+  }
+ ]
+}

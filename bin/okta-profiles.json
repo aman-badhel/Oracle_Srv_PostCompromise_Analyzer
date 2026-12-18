@@ -1,0 +1,15 @@
+{
+  "sso_session": {
+    "name": "sophos",
+    "sso_start_url": "https://d-906771f8e3.awsapps.com/start",
+    "sso_region": "us-east-1",
+    "sso_registration_scopes": "sso:account:access"
+  },
+  "profiles": [
+    { "name": "athena-hammer", "account_id": "202058678495", "role_name": "CloudProd-RO" },
+    { "name": "athena-yul",    "account_id": "085837875334", "role_name": "CloudProd-RO" },
+    { "name": "athena-hnd",    "account_id": "418751357845", "role_name": "CloudProd-RO" },
+    { "name": "athena-bom",    "account_id": "795854546887", "role_name": "CloudProd-RO" },
+    { "name": "athena-syd",    "account_id": "449338355351", "role_name": "CloudProd-RO" }
+  ]
+}

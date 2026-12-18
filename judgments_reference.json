@@ -1,0 +1,1066 @@
+{
+ "about": {
+  "source": "hand-written and reviewed",
+  "model": null,
+  "created_utc": null
+ },
+ "family_impact": {
+  "payload_run": "The attacker's own code ran on the server. From there they can install malware, steal data or encrypt the server.",
+  "dropped_binary": "An unknown program ran from a staging folder. It is most likely malware that can steal data, open a backdoor or encrypt files.",
+  "c2_beacon": "The server takes orders from the attacker, who can come back at any time, even after the hole is patched.",
+  "ransomware_staging": "Backups and recovery are gone. If files are then encrypted, there is no way to restore them.",
+  "ransomware": "The attacker tried to lock the server's files and demand a ransom. Sophos stopped it this time, but the attacker still has a way in and can try again with another tool.",
+  "exfiltration": "Customer data may have left the network. The attacker can leak it, sell it or use it to extort the customer.",
+  "cryptomining": "The attacker uses the server's processing power to make money, which slows the server and the site down. The same access can be used to install other malware at any time.",
+  "lateral_movement": "The attack has spread past the web server. The attacker can now reach domain controllers and file servers.",
+  "persistence": "The attacker's program starts again after every reboot. Patching the website will not lock them out.",
+  "account_creation": "The attacker has their own account on the server. They can log in directly, without the exploit.",
+  "tunnel": "The attacker can reach the internal network directly through the server, including machines that are not exposed to the internet.",
+  "webshell_placement": "A backdoor page sits on the website. The attacker can keep running commands through it even after the original hole is patched.",
+  "in_memory_code": "Attacker code tried to run inside the website's own process, where it leaves no file or process behind. It was blocked, but the hole that let it in is still open.",
+  "credential_dumping": "The passwords and hashes of accounts that signed in to the server are stolen. The attacker can sign in as those accounts on other machines and, with an admin account, take over the domain.",
+  "secret_hunting": "The attacker can use what they found: database logins to read or change customer records, API and cloud keys to use the customer's services in their name, and the site's machine key to run code on the site again even after the hole is patched.",
+  "defense_evasion": "Protection or logging is switched off. Later steps can run with no block and no alert.",
+  "process_killing": "Security tools, rival attackers' tools or the website itself were stopped. This clears the way for the attacker's own tools, and can take the site down.",
+  "cloud_credential_theft": "The attacker has the server's cloud access token. They can use the customer's AWS, Azure or Google Cloud account with the server's rights: read its data, change its servers and run up its bill.",
+  "privilege_escalation_tool": "The attacker has full control of the server. They can switch off protection, dump passwords and install anything.",
+  "payload_download": "The attacker's tools are on the server, ready to start at any time.",
+  "internal_discovery": "The attacker is mapping the internal network to choose the next machines to attack.",
+  "script_from_staging": "A script placed in a staging folder (Temp, Public, ProgramData) was run. This means the attacker first wrote the script then executed it - the script is likely malware and must be found and analysed.",
+  "exploit_probe": "The attacker confirmed they can run commands on the server. Any of the activities above can follow.",
+  "recon_burst": "The attacker is learning the server's accounts, network and software to choose the next step.",
+  "recon": "The attacker checked which account they run as and where they are. It usually comes just before a payload."
+ },
+ "behaviour_impact": [
+  {
+   "family": "payload_run",
+   "tool": "PowerShell download-and-run",
+   "text": "A script from the attacker's server ran in memory, leaving little on disk. They can run any code they like, again and again."
+  },
+  {
+   "family": "payload_run",
+   "tool": "certutil",
+   "text": "A Windows certificate tool fetched the attacker's program and it was started. It runs with the website's rights and can open a backdoor."
+  },
+  {
+   "family": "payload_run",
+   "tool": "encoded PowerShell",
+   "text": "Hidden PowerShell ran attacker code; its content is concealed from logs. It can do anything the website's account can."
+  },
+  {
+   "family": "payload_run",
+   "tool": "curl download",
+   "text": "A file fetched with curl was started on the server. The attacker's tool now runs and can open a backdoor or steal data."
+  },
+  {
+   "family": "payload_run",
+   "tool": "program in a staging folder",
+   "text": "An attacker program ran from a temp folder. It can keep access, steal data or spread to other machines."
+  },
+  {
+   "family": "payload_run",
+   "tool": "mshta",
+   "text": "mshta ran a remote HTML application, attacker code started by a trusted Windows program. It can install anything the attacker sends."
+  },
+  {
+   "family": "payload_run",
+   "tool": "msiexec",
+   "text": "An installer was pulled from the internet and installed silently. The attacker's software is now installed and survives reboots."
+  },
+  {
+   "family": "payload_run",
+   "tool": "tunnel or remote access",
+   "text": "Remote-access or tunnel software was installed and started. The attacker can come in directly, without the website."
+  },
+  {
+   "family": "payload_run",
+   "tool": "PowerShell download",
+   "text": "A file downloaded with PowerShell was run. The attacker's tool now runs with the website's rights."
+  },
+  {
+   "family": "payload_run",
+   "tool": "potato or PrintSpoofer",
+   "text": "A privilege tool ran in memory to become SYSTEM. With SYSTEM the attacker owns the server."
+  },
+  {
+   "family": "payload_run",
+   "tool": "rundll32",
+   "text": "A DLL fetched from the internet was loaded by rundll32. Attacker code runs inside a trusted Windows program."
+  },
+  {
+   "family": "payload_run",
+   "tool": "upload with curl",
+   "text": "A downloaded program was started and its results sent back to the attacker. They can run more tools the same way."
+  },
+  {
+   "family": "exfiltration",
+   "tool": "SQL client",
+   "text": "A database was dumped with a stolen login. Customer records can be taken, and the database changed."
+  },
+  {
+   "family": "exfiltration",
+   "tool": "upload with curl",
+   "text": "Files were posted to the attacker's server. What was taken can be leaked, sold or used for extortion."
+  },
+  {
+   "family": "exfiltration",
+   "tool": "certutil",
+   "text": "Data was encoded and written out in parts for upload. Customer data may already have left the network."
+  },
+  {
+   "family": "lateral_movement",
+   "tool": "admin share",
+   "text": "The attacker opened another machine's admin share with stolen credentials. They can copy files to it and run code there."
+  },
+  {
+   "family": "dropped_binary",
+   "tool": "program in a staging folder",
+   "text": "An unknown program ran from a temp folder, likely malware. It can steal data, open a backdoor or encrypt files."
+  },
+  {
+   "family": "dropped_binary",
+   "tool": "web page write",
+   "text": "A dropped tool wrote a page into the website. That page is a backdoor that survives patching."
+  },
+  {
+   "family": "c2_beacon",
+   "tool": "PowerShell download",
+   "text": "The server keeps asking the attacker for commands. They can come back at any time, without the exploit."
+  },
+  {
+   "family": "c2_beacon",
+   "tool": "encoded PowerShell",
+   "text": "A hidden PowerShell loop takes commands from the attacker. They keep control even after the hole is patched."
+  },
+  {
+   "family": "cryptomining",
+   "tool": "coin miner",
+   "text": "A coin miner uses the server's processors for the attacker: a slower site and higher costs. The same access can install anything else."
+  },
+  {
+   "family": "credential_dumping",
+   "tool": "registry hive copy",
+   "text": "The SAM and SECURITY registry hives were copied. Password hashes and stored secrets can be cracked offline and reused."
+  },
+  {
+   "family": "credential_dumping",
+   "tool": "LSASS dump",
+   "text": "The memory of the Windows login process was dumped. Passwords and hashes of signed-in users, domain accounts included, are exposed."
+  },
+  {
+   "family": "cloud_credential_theft",
+   "tool": "cloud metadata service",
+   "text": "The cloud metadata service was asked for access tokens. With them the attacker acts in the customer's cloud account."
+  },
+  {
+   "family": "privilege_escalation_tool",
+   "tool": "potato or PrintSpoofer",
+   "text": "A potato tool turns the website's account into SYSTEM. With SYSTEM the attacker can dump passwords and switch off protection."
+  },
+  {
+   "family": "secret_hunting",
+   "tool": "config file read",
+   "text": "Website configuration files were read. They hold database logins and site keys: the database opens, and requests can be forged."
+  },
+  {
+   "family": "secret_hunting",
+   "tool": "encoded PowerShell",
+   "text": "A hidden script searched for passwords and keys. Anything found lets the attacker sign in elsewhere as the customer."
+  },
+  {
+   "family": "secret_hunting",
+   "tool": "secret search",
+   "text": "Files were searched for words such as password and key. Secrets found open databases and linked services."
+  },
+  {
+   "family": "secret_hunting",
+   "tool": "tunnel or remote access",
+   "text": "Saved logins and remote-access tool settings were looked up. They can give the attacker a second way in."
+  },
+  {
+   "family": "account_creation",
+   "tool": "new local user",
+   "text": "A new Windows account was created with a known password. The attacker can sign in directly, for example over Remote Desktop."
+  },
+  {
+   "family": "account_creation",
+   "tool": "admin group",
+   "text": "An account was added to the Administrators group. It has full control of the server."
+  },
+  {
+   "family": "persistence",
+   "tool": "scheduled task",
+   "text": "A scheduled task runs attacker code on a timer. Access comes back after reboots and clean-ups."
+  },
+  {
+   "family": "persistence",
+   "tool": "Run key",
+   "text": "A Run key starts attacker code at every sign-in. Access survives reboots."
+  },
+  {
+   "family": "webshell_placement",
+   "tool": "web page write",
+   "text": "A script page was written into the website: a backdoor reachable from the internet, even after patching."
+  },
+  {
+   "family": "webshell_placement",
+   "tool": "script written with echo",
+   "text": "A backdoor page was written piece by piece with echo, to slip past filters. It stays reachable after patching."
+  },
+  {
+   "family": "defense_evasion",
+   "tool": "Defender exclusion",
+   "text": "Microsoft Defender was told to skip the attacker's folders. Anything placed there runs unscanned."
+  },
+  {
+   "family": "defense_evasion",
+   "tool": "firewall rule",
+   "text": "The firewall was opened for the attacker's service. They can reach the server directly on that port."
+  },
+  {
+   "family": "payload_download",
+   "tool": "PowerShell download",
+   "text": "An attacker tool was saved to disk with PowerShell. It can be started at any time."
+  },
+  {
+   "family": "payload_download",
+   "tool": "bitsadmin",
+   "text": "A file was downloaded with BITS, a Windows transfer service that is rarely watched. The tool is ready to run."
+  },
+  {
+   "family": "payload_download",
+   "tool": "encoded PowerShell",
+   "text": "A hidden PowerShell download placed attacker tools on the server, ready to run."
+  },
+  {
+   "family": "payload_download",
+   "tool": "certutil",
+   "text": "A Windows certificate tool fetched an attacker file. It is ready to run."
+  },
+  {
+   "family": "payload_download",
+   "tool": "curl download",
+   "text": "curl fetched an attacker file to the server. It is ready to run."
+  },
+  {
+   "family": "payload_download",
+   "tool": "potato or PrintSpoofer",
+   "text": "A privilege-escalation tool was downloaded. Once run, it makes the attacker SYSTEM."
+  },
+  {
+   "family": "payload_download",
+   "tool": "tunnel or remote access",
+   "text": "Remote-access or tunnel software was downloaded. Once installed, it gives the attacker a direct way in."
+  },
+  {
+   "family": "payload_download",
+   "tool": "web page write",
+   "text": "A file was fetched into the website folder, where it can work as a backdoor page."
+  },
+  {
+   "family": "payload_run",
+   "tool": "echo",
+   "text": "An attacker script was written to disk and run. It runs with the website's rights and can fetch more tools."
+  },
+  {
+   "family": "secret_hunting",
+   "tool": "md",
+   "text": "A hidden working folder was made and secrets were gathered into it. The stolen logins open databases and linked services."
+  },
+  {
+   "family": "secret_hunting",
+   "tool": "for",
+   "text": "Every user profile was searched for credential files. Keys found open the customer's cloud and other accounts."
+  },
+  {
+   "family": "secret_hunting",
+   "tool": "type",
+   "text": "A credential or settings file was printed for the attacker. The keys in it work beyond this server."
+  },
+  {
+   "family": "secret_hunting",
+   "tool": "ping",
+   "text": "Secrets gathered by an earlier step were read back for the attacker. They open databases and linked services."
+  },
+  {
+   "family": "secret_hunting",
+   "tool": "web page write",
+   "text": "A website page was copied, to read its code or hide a backdoor in it. Logins in the code are exposed."
+  },
+  {
+   "family": "secret_hunting",
+   "tool": "SQL client",
+   "text": "SQL Server access and the account's privileges were checked. Next comes database theft or a jump to SYSTEM."
+  },
+  {
+   "family": "secret_hunting",
+   "tool": "script written with echo",
+   "text": "A search script was written with echo and run. Passwords found open databases and services."
+  },
+  {
+   "family": "privilege_escalation_tool",
+   "tool": "encoded PowerShell",
+   "text": "Hidden PowerShell ran a privilege-escalation tool. If it worked, the attacker is SYSTEM and controls the server."
+  },
+  {
+   "family": "account_creation",
+   "tool": "encoded PowerShell",
+   "text": "Hidden PowerShell created an account. The attacker can sign in directly, without the website."
+  },
+  {
+   "family": "payload_download",
+   "tool": "PowerShell download-and-run",
+   "text": "PowerShell fetched attacker code onto the server. It can be started at any time."
+  },
+  {
+   "family": "payload_download",
+   "tool": "upload with curl",
+   "text": "A tool was fetched and its results sent back to the attacker. More tools can follow the same way."
+  }
+ ],
+ "object_sentences": {
+  "GodPotato": "GodPotato turns the website's account into SYSTEM on current Windows versions.",
+  "PrintSpoofer": "PrintSpoofer abuses the print service to become SYSTEM.",
+  "JuicyPotato": "JuicyPotato abuses Windows services to become SYSTEM on older servers.",
+  "SweetPotato": "SweetPotato tries several tricks in turn to become SYSTEM.",
+  "EfsPotato": "EfsPotato abuses the file-encryption service to become SYSTEM.",
+  "BadPotato": "BadPotato abuses the print service to become SYSTEM.",
+  "machine key": "The site's machine key lets the attacker forge requests and run code again, even after patching.",
+  "applicationHost.config": "applicationHost.config lists every site, its folders and app-pool passwords.",
+  "web.config": "web.config holds the site's database logins and keys.",
+  "cloud credentials": "Cloud credentials give access to the customer's cloud account.",
+  "connection strings": "Connection strings hold database logins.",
+  "SSH keys": "SSH keys let the attacker sign in to other servers.",
+  "database dump": "A database dump holds the customer's records.",
+  "archive": "An archive bundles many files to take in one go.",
+  "tool output": "The output of the attacker's tools went back to them.",
+  "DLL": "A DLL runs inside a trusted Windows program, so it is harder to spot.",
+  "installer": "An installer can add services that survive reboots.",
+  "HTML application": "An HTML application runs with full rights through mshta.",
+  "PowerShell script": "A PowerShell script can do anything the website's account can.",
+  "batch script": "A batch script chains further commands.",
+  "VBScript or JScript": "A Windows script runs through a built-in script host.",
+  "file disguised as an image or text": "A program disguised as an image or text file slips past download filters.",
+  "program": "A program file runs on its own, with the website's rights.",
+  "script in memory": "Code run in memory leaves little on disk for scanners to find."
+ },
+ "stolen": [
+  {
+   "name": "Machine keys",
+   "gives": "The attacker can forge the site's signed data and run code on it again at will, even after the hole they came in through is patched, and on every server that shares the key.",
+   "evidence": [
+    {
+     "families": null,
+     "pattern": "machinekey|validationkey|decryptionkey|machine\\.config|framework(64)?\\\\v[\\d.]+\\\\config\\\\web\\.config"
+    }
+   ]
+  },
+  {
+   "name": "Passwords, API keys and connection strings in site files",
+   "gives": "Database logins and service keys from web.config, appsettings and .env files. The attacker can sign in to the databases and services the site uses.",
+   "evidence": [
+    {
+     "families": null,
+     "pattern": "(?<!\\\\config\\\\)web\\.config|appsettings|wp-config|(^|[\\\\/ (\"*])\\.env\\b|connectionstring|password=|apikey|api_key|\\.config\\.(bak|old)|secrets\\.json|credentials\\.json|(findstr|select-string|type|get-content|gc)[^&|]*\\*\\.json|findstr.*\\b(password|passwd|pwd|secret)\\b"
+    }
+   ]
+  },
+  {
+   "name": "IIS server configuration",
+   "gives": "applicationHost.config lists every site on the server, its folders and the accounts and passwords its app pools run as.",
+   "evidence": [
+    {
+     "families": null,
+     "pattern": "applicationhost\\.config|%app_pool_config%|physicalpath|appcmd(\\.exe)?\"?\\s+list"
+    }
+   ]
+  },
+  {
+   "name": "Cloud credentials",
+   "gives": "Keys read from the cloud metadata service or from credential files. The attacker can use the customer's cloud account with the server's rights.",
+   "evidence": [
+    {
+     "families": [
+      "cloud_credential_theft"
+     ],
+     "pattern": null
+    },
+    {
+     "families": null,
+     "pattern": "169\\.254\\.169\\.254|metadata\\.google\\.internal|\\.aws[\\\\/]credentials|gcloud|\\.kube[\\\\/]config|azureprofile|accesstokens\\.json"
+    }
+   ]
+  },
+  {
+   "name": "API and AI keys in environment variables",
+   "gives": "Tokens for paid services, AI services among them, that the site keeps in its environment. The attacker can run up costs and read data in the customer's name.",
+   "evidence": [
+    {
+     "families": null,
+     "pattern": "(^|[(&|]\\s*|/c\\s+)set\\s*($|[)&|>\"])|(gci|get-childitem|dir|ls|get-item)\\s+env:|getenvironmentvariables|printenv"
+    }
+   ]
+  },
+  {
+   "name": "Saved logins for code and file servers",
+   "gives": "These are saved logins for code storage sites and file transfer tools, along with private login keys. With them the attacker can read or change the customer's source code and reach the customer's file servers.",
+   "evidence": [
+    {
+     "families": null,
+     "pattern": "git-credentials|\\.ssh[\\\\/]|id_rsa|id_ed25519|id_ecdsa|\\.npmrc|\\.docker[\\\\/]config|\\.pgpass|filezilla|winscp|\\.netrc|\\.gitconfig"
+    }
+   ]
+  },
+  {
+   "name": "Saved Windows logins and registry passwords",
+   "gives": "Windows keeps saved logins for other machines and some programs leave passwords in the registry. The attacker listed or searched these to find logins they can reuse on this and other machines.",
+   "evidence": [
+    {
+     "families": null,
+     "pattern": "cmdkey\\s+/list|vaultcmd|reg(\\.exe)?\\s+query[^\\n]*/f\\s+\"?passw|defaultpassword|credentialmanager|get-storedcredential"
+    }
+   ]
+  },
+  {
+   "name": "Windows passwords",
+   "gives": "LSASS memory and the SECURITY registry hive hold the passwords and hashes of the accounts that signed in. The attacker can sign in as them on other machines.",
+   "evidence": [
+    {
+     "families": [
+      "credential_dumping"
+     ],
+     "pattern": null
+    },
+    {
+     "families": null,
+     "pattern": "minidump|reg(\\.exe)?\"?\\s+save\\s+\"?hklm\\\\(sam|security|system)\\b|procdump|mimikatz|sekurlsa|ntds\\.dit|lsass\\.dmp|ntdsutil"
+    }
+   ]
+  },
+  {
+   "name": "Database contents",
+   "gives": "Queries run with the database logins the attacker found. They can read, change or delete the customer's records.",
+   "evidence": [
+    {
+     "families": null,
+     "pattern": "sqlcmd\\s+-|osql\\s+-|invoke-sqlcmd|mysqldump|mysql(\\.exe)?\\s+-|pg_dump|psql\\s+-|\\bbcp\\s|sqlclient\\.sqlconnection"
+    }
+   ]
+  },
+  {
+   "name": "Files sent to attacker servers",
+   "gives": "The output of the attacker's tools posted to a server they run. Whatever those tools collected is now out of the customer's hands.",
+   "evidence": [
+    {
+     "families": null,
+     "pattern": "curl.*(--data-binary|--data|--upload-file|--form|\\s-d|\\s-f)\\s+\"?[\\w-]*=?@|uploadfile|uploaddata|uploadstring|-infile\\s|-method\\s+post"
+    }
+   ]
+  }
+ ],
+ "capabilities": [
+  {
+   "name": "Keep access after a clean-up",
+   "does": "Come back whenever they like, even after the site is patched and the obvious files are removed.",
+   "evidence_text": "Scheduled tasks, services, new accounts, web shells or a stolen machine key",
+   "evidence": [
+    {
+     "families": [
+      "persistence",
+      "account_creation",
+      "webshell_placement"
+     ],
+     "pattern": null
+    },
+    {
+     "families": null,
+     "pattern": "schtasks(\\.exe)?\"?\\s+/create|\\bsc(\\.exe)?\\s+create|new-service|net1?\\s+user\\s+\\S+\\s+\\S+.*?/add|net1?\\s+localgroup\\s.*?/add|new-localuser|currentversion\\\\run\\b|administrators_authorized_keys|machinekey|validationkey|decryptionkey"
+    },
+    {
+     "families": null,
+     "pattern": "machinekey|validationkey|decryptionkey|machine\\.config|framework(64)?\\\\v[\\d.]+\\\\config\\\\web\\.config"
+    }
+   ]
+  },
+  {
+   "name": "Take full control of the server",
+   "does": "Run as SYSTEM: turn off protection, read every file and install anything.",
+   "evidence_text": "Potato and PrintSpoofer tools",
+   "evidence": [
+    {
+     "families": [
+      "privilege_escalation_tool"
+     ],
+     "pattern": null
+    },
+    {
+     "families": null,
+     "pattern": "potato|printspoofer|badpotato|efspotato|juicypotato|roguepotato|\\bpsexec(64)?(\\.exe)?\\s.*-s\\b"
+    }
+   ]
+  },
+  {
+   "name": "Run any program they like",
+   "does": "Install tools, miners or ransomware and take orders from a command server.",
+   "evidence_text": "Their own programs and scripts started, some calling home",
+   "evidence": [
+    {
+     "families": [
+      "payload_run",
+      "dropped_binary",
+      "c2_beacon",
+      "ransomware",
+      "in_memory_code"
+     ],
+     "pattern": null
+    }
+   ]
+  },
+  {
+   "name": "Read, change or delete the customer's databases",
+   "does": "Take or alter the customer's records, or hold them to ransom.",
+   "evidence_text": "SQL queries run against a database, connection strings searched for, xp_cmdshell",
+   "evidence": [
+    {
+     "families": null,
+     "pattern": "sqlcmd\\s+-|osql\\s+-|invoke-sqlcmd|mysqldump|mysql(\\.exe)?\\s+-|pg_dump|psql\\s+-|sqlclient\\.sqlconnection|xp_cmdshell|connectionstring|database_url"
+    }
+   ]
+  },
+  {
+   "name": "Use the customer's cloud account",
+   "does": "Reach cloud storage, databases and other servers with the server's own cloud rights.",
+   "evidence_text": "Cloud keys read from the metadata service or credential files",
+   "evidence": [
+    {
+     "families": [
+      "cloud_credential_theft"
+     ],
+     "pattern": null
+    },
+    {
+     "families": null,
+     "pattern": "169\\.254\\.169\\.254|metadata\\.google\\.internal|\\.aws[\\\\/]credentials|gcloud|\\.kube[\\\\/]config|azureprofile|accesstokens\\.json"
+    }
+   ]
+  },
+  {
+   "name": "Use the customer's paid API and AI services",
+   "does": "Run up bills and read data in the customer's name.",
+   "evidence_text": "API and AI tokens read from environment variables and site files",
+   "evidence": [
+    {
+     "families": null,
+     "pattern": "apikey|api_key|api-key|openai|anthropic|stripe|secret_key|\\btoken\\b.*findstr|findstr.*\\btoken\\b|(^|[\\\\/ (\"*])\\.env\\b|(^|[(&|]\\s*|/c\\s+)set\\s*($|[)&|>\"])|(gci|get-childitem|dir|ls|get-item)\\s+env:|getenvironmentvariables"
+    }
+   ]
+  },
+  {
+   "name": "Move on to other machines",
+   "does": "Spread from the web server into the internal network.",
+   "evidence_text": "The internal network mapped, Windows passwords dumped, tunnels opened or other machines reached",
+   "evidence": [
+    {
+     "families": [
+      "credential_dumping",
+      "internal_discovery",
+      "lateral_movement",
+      "tunnel"
+     ],
+     "pattern": null
+    },
+    {
+     "families": null,
+     "pattern": "nltest|net1?\\s+view|net1?\\s+group\\s.*?/domain|arp\\s+-a|portproxy|chisel|ngrok|frpc|cloudflared|ligolo|revsocks|plink|\\\\\\\\\\d+\\.\\d+\\.\\d+\\.\\d+\\\\|minidump|reg\\s+save\\s+hklm"
+    }
+   ]
+  },
+  {
+   "name": "Leak the customer's data",
+   "does": "Publish or sell what they took.",
+   "evidence_text": "Files posted to servers the attacker runs",
+   "evidence": [
+    {
+     "families": [
+      "exfiltration"
+     ],
+     "pattern": null
+    },
+    {
+     "families": null,
+     "pattern": "curl.*(--data-binary|--data|--upload-file|--form|\\s-d|\\s-f)\\s+\"?[\\w-]*=?@|uploadfile|uploaddata|uploadstring|-infile\\s|-method\\s+post"
+    }
+   ]
+  },
+  {
+   "name": "Make money from the server",
+   "does": "Mine cryptocurrency on the customer's hardware or prepare ransomware.",
+   "evidence_text": "Coin miners started, backups deleted",
+   "evidence": [
+    {
+     "families": [
+      "cryptomining"
+     ],
+     "pattern": null
+    },
+    {
+     "families": null,
+     "pattern": "xmrig|stratum\\+|supportxmr|nanopool|minexmr|vssadmin.*delete|wbadmin\\s+delete|shadowcopy.*delete|recoveryenabled\\s+no"
+    }
+   ]
+  },
+  {
+   "name": "Work unseen",
+   "does": "Keep the customer's protection and logs from showing what they do.",
+   "evidence_text": "Defender exclusions, firewall changes, cleared logs",
+   "evidence": [
+    {
+     "families": [
+      "defense_evasion",
+      "process_killing"
+     ],
+     "pattern": null
+    },
+    {
+     "families": null,
+     "pattern": "add-mppreference|set-mppreference|disablerealtimemonitoring|netsh\\s+(advfirewall\\s+firewall\\s+(add|set|delete)|advfirewall\\s+set|firewall\\s+(add|set))|wevtutil(\\.exe)?\\s+cl|clear-eventlog|amsiinitfailed|amsiutils|\\bsc(\\.exe)?\\s+(stop|config)\\s+windefend"
+    }
+   ]
+  }
+ ],
+ "mitre": {
+  "payload_run": [
+   {
+    "pattern": "powershell|\\biex\\b|\\birm\\b|\\biwr\\b|invoke-(expression|restmethod|webrequest)|downloadstring",
+    "technique": "T1059.001",
+    "tactic": "execution"
+   },
+   {
+    "pattern": "\\bmshta\\b",
+    "technique": "T1218.005",
+    "tactic": "evasion"
+   },
+   {
+    "pattern": "\\bmsiexec\\b",
+    "technique": "T1218.007",
+    "tactic": "evasion"
+   },
+   {
+    "pattern": "\\bregsvr32\\b",
+    "technique": "T1218.010",
+    "tactic": "evasion"
+   },
+   {
+    "pattern": "\\brundll32\\b",
+    "technique": "T1218.011",
+    "tactic": "evasion"
+   },
+   {
+    "pattern": null,
+    "technique": "T1059",
+    "tactic": "execution"
+   }
+  ],
+  "dropped_binary": [
+   {
+    "pattern": null,
+    "technique": "T1059",
+    "tactic": "execution"
+   }
+  ],
+  "c2_beacon": [
+   {
+    "pattern": null,
+    "technique": "T1071.001",
+    "tactic": "c2"
+   }
+  ],
+  "ransomware_staging": [
+   {
+    "pattern": null,
+    "technique": "T1490",
+    "tactic": "impact"
+   }
+  ],
+  "ransomware": [
+   {
+    "pattern": ".",
+    "technique": "T1486",
+    "tactic": "impact"
+   },
+   {
+    "pattern": "msbuild(\\.exe)?\\b",
+    "technique": "T1127.001",
+    "tactic": "evasion"
+   }
+  ],
+  "exfiltration": [
+   {
+    "pattern": "\\b(7z|7za|7zr|rar|winrar|tar|makecab|compress-archive|zipfile|createfromdirectory)\\b",
+    "technique": "T1560.001",
+    "tactic": "collection"
+   },
+   {
+    "pattern": "\\b(sqlcmd|osql|bcp|mysqldump|pg_dump)\\b",
+    "technique": "T1213",
+    "tactic": "collection"
+   },
+   {
+    "pattern": "--data-binary|--upload-file|-x post|uploadfile|uploaddata|-infile|-method post",
+    "technique": "T1048.003",
+    "tactic": "exfil"
+   },
+   {
+    "pattern": null,
+    "technique": "T1048.003",
+    "tactic": "exfil"
+   }
+  ],
+  "cryptomining": [
+   {
+    "pattern": null,
+    "technique": "T1496",
+    "tactic": "impact"
+   }
+  ],
+  "lateral_movement": [
+   {
+    "pattern": "psexec|paexec|\\bsc(\\.exe)?\\s+\\\\\\\\",
+    "technique": "T1569.002",
+    "tactic": "execution"
+   },
+   {
+    "pattern": "wmic|invoke-wmimethod|wmiexec",
+    "technique": "T1047",
+    "tactic": "execution"
+   },
+   {
+    "pattern": "invoke-command|pssession|winrs",
+    "technique": "T1021.006",
+    "tactic": "lateral"
+   },
+   {
+    "pattern": "\\\\(c|admin)\\$|smbexec",
+    "technique": "T1021.002",
+    "tactic": "lateral"
+   },
+   {
+    "pattern": "mstsc",
+    "technique": "T1021.001",
+    "tactic": "lateral"
+   },
+   {
+    "pattern": "schtasks",
+    "technique": "T1053.005",
+    "tactic": "execution"
+   },
+   {
+    "pattern": null,
+    "technique": "T1021",
+    "tactic": "lateral"
+   }
+  ],
+  "persistence": [
+   {
+    "pattern": "schtasks|register-scheduledtask",
+    "technique": "T1053.005",
+    "tactic": "persistence"
+   },
+   {
+    "pattern": "\\bsc(\\.exe)?\\s+create|new-service",
+    "technique": "T1543.003",
+    "tactic": "persistence"
+   },
+   {
+    "pattern": "currentversion\\\\run",
+    "technique": "T1547.001",
+    "tactic": "persistence"
+   },
+   {
+    "pattern": null,
+    "technique": "T1053.005",
+    "tactic": "persistence"
+   }
+  ],
+  "account_creation": [
+   {
+    "pattern": "net1?(\\.exe)?\\s+user\\s.*/add|new-localuser",
+    "technique": "T1136.001",
+    "tactic": "persistence"
+   },
+   {
+    "pattern": "localgroup|add-localgroupmember",
+    "technique": "T1098",
+    "tactic": "persistence"
+   },
+   {
+    "pattern": null,
+    "technique": "T1136.001",
+    "tactic": "persistence"
+   }
+  ],
+  "tunnel": [
+   {
+    "pattern": "portproxy",
+    "technique": "T1090",
+    "tactic": "c2"
+   },
+   {
+    "pattern": null,
+    "technique": "T1572",
+    "tactic": "c2"
+   }
+  ],
+  "webshell_placement": [
+   {
+    "pattern": null,
+    "technique": "T1505.003",
+    "tactic": "persistence"
+   }
+  ],
+  "in_memory_code": [
+   {
+    "pattern": ".",
+    "technique": "T1505.003",
+    "tactic": "persistence"
+   },
+   {
+    "pattern": ".",
+    "technique": "T1620",
+    "tactic": "evasion"
+   }
+  ],
+  "credential_dumping": [
+   {
+    "pattern": "lsass|sekurlsa|mimikatz|comsvcs|nanodump|dumpert|pypykatz|sharpkatz",
+    "technique": "T1003.001",
+    "tactic": "creds"
+   },
+   {
+    "pattern": "hklm\\\\(sam|system)\\b",
+    "technique": "T1003.002",
+    "tactic": "creds"
+   },
+   {
+    "pattern": "hklm\\\\security",
+    "technique": "T1003.004",
+    "tactic": "creds"
+   },
+   {
+    "pattern": "ntds",
+    "technique": "T1003.003",
+    "tactic": "creds"
+   },
+   {
+    "pattern": null,
+    "technique": "T1003",
+    "tactic": "creds"
+   }
+  ],
+  "secret_hunting": [
+   {
+    "pattern": null,
+    "technique": "T1552.001",
+    "tactic": "creds"
+   }
+  ],
+  "defense_evasion": [
+   {
+    "pattern": "mppreference",
+    "technique": "T1562.001",
+    "tactic": "evasion"
+   },
+   {
+    "pattern": "advfirewall",
+    "technique": "T1562.004",
+    "tactic": "evasion"
+   },
+   {
+    "pattern": "wevtutil|clear-eventlog",
+    "technique": "T1070.001",
+    "tactic": "evasion"
+   },
+   {
+    "pattern": null,
+    "technique": "T1562.001",
+    "tactic": "evasion"
+   }
+  ],
+  "process_killing": [
+   {
+    "pattern": "windefend|msmpeng|mssense|sense\\b|sophos|savservice|sntp|hmpalert|mcafee|symantec|sepmaster|ccsvchst|sentinel|csfalcon|crowdstrike|cylance|carbonblack|cb\\.exe|kaspersky|avp\\.exe|eset|ekrn|bdagent|vsserv|trend|tmbmsrv|ntrtscan|pccntmon|avast|avgsvc|malwarebytes|mbam",
+    "technique": "T1562.001",
+    "tactic": "evasion"
+   },
+   {
+    "pattern": null,
+    "technique": "T1489",
+    "tactic": "impact"
+   }
+  ],
+  "cloud_credential_theft": [
+   {
+    "pattern": null,
+    "technique": "T1552.005",
+    "tactic": "creds"
+   }
+  ],
+  "privilege_escalation_tool": [
+   {
+    "pattern": null,
+    "technique": "T1134.001",
+    "tactic": "priv"
+   }
+  ],
+  "payload_download": [
+   {
+    "pattern": null,
+    "technique": "T1105",
+    "tactic": "c2"
+   }
+  ],
+  "internal_discovery": [
+   {
+    "pattern": "nltest\\s+/(domain_trusts|trusted_domains)|get-adtrust|trusteddomain",
+    "technique": "T1482",
+    "tactic": "discovery"
+   },
+   {
+    "pattern": "\\bnet1?(\\.exe)?\\s+group\\b|get-adgroup|domain admins",
+    "technique": "T1069.002",
+    "tactic": "discovery"
+   },
+   {
+    "pattern": "\\bnet1?(\\.exe)?\\s+user\\b[^&|]*/domain|get-aduser|dsquery|nltest\\s+/dclist",
+    "technique": "T1087.002",
+    "tactic": "discovery"
+   },
+   {
+    "pattern": "\\b(sqlcmd|osql)\\b|xp_cmdshell",
+    "technique": "T1213",
+    "tactic": "collection"
+   },
+   {
+    "pattern": "\\bping\\b(?!\\s+-n\\s+\\d+\\s+127\\.0\\.0\\.1)|\\barp\\b|nslookup|\\bnet1?(\\.exe)?\\s+view\\b|test-netconnection|test-connection",
+    "technique": "T1018",
+    "tactic": "discovery"
+   },
+   {
+    "pattern": null,
+    "technique": "T1018",
+    "tactic": "discovery"
+   }
+  ],
+  "exploit_probe": [
+   {
+    "pattern": "nemesiis|endnmss",
+    "technique": "T1505.003",
+    "tactic": "persistence"
+   },
+   {
+    "pattern": null,
+    "technique": "T1190",
+    "tactic": "access"
+   }
+  ],
+  "recon": [
+   {
+    "pattern": "whoami|\\bquser\\b|query\\s+user",
+    "technique": "T1033",
+    "tactic": "discovery"
+   },
+   {
+    "pattern": "ipconfig|\\broute\\s+print|\\barp\\s+-a|net(1)?\\s+config\\s+workstation|get-netipaddress|nslookup",
+    "technique": "T1016",
+    "tactic": "discovery"
+   },
+   {
+    "pattern": "netstat|get-nettcpconnection|\\bnet1?(\\.exe)?\\s+session\\b",
+    "technique": "T1049",
+    "tactic": "discovery"
+   },
+   {
+    "pattern": "\\bnet1?(\\.exe)?\\s+localgroup\\b(?![^&|]*/(add|del))|get-localgroup",
+    "technique": "T1069.001",
+    "tactic": "discovery"
+   },
+   {
+    "pattern": "\\bnet1?(\\.exe)?\\s+user\\b(?![^&|]*/(add|del|active))|get-localuser",
+    "technique": "T1087.001",
+    "tactic": "discovery"
+   },
+   {
+    "pattern": "\\bnet1?(\\.exe)?\\s+group\\b|domain admins",
+    "technique": "T1069.002",
+    "tactic": "discovery"
+   },
+   {
+    "pattern": "nltest\\s+/(domain_trusts|trusted_domains)",
+    "technique": "T1482",
+    "tactic": "discovery"
+   },
+   {
+    "pattern": "nltest(\\.exe)?\"?\\s+/(dsgetdc|dclist)",
+    "technique": "T1018",
+    "tactic": "discovery"
+   },
+   {
+    "pattern": "\\bnet1?(\\.exe)?\\s+share\\b|get-smbshare",
+    "technique": "T1135",
+    "tactic": "discovery"
+   },
+   {
+    "pattern": "tasklist|get-process|\\bqprocess\\b",
+    "technique": "T1057",
+    "tactic": "discovery"
+   },
+   {
+    "pattern": "\\bsc(\\.exe)?\\s+query|\\bnet1?(\\.exe)?\\s+start\\s*($|[&|)\"])|get-service",
+    "technique": "T1007",
+    "tactic": "discovery"
+   },
+   {
+    "pattern": "systeminfo|hostname|wmic\\s+(computersystem|os)\\b|\\bver\\b|get-computerinfo|\\(set\\)|/c\\s+set\\s*$",
+    "technique": "T1082",
+    "tactic": "discovery"
+   },
+   {
+    "pattern": "\\bdir\\b|get-childitem|\\btree\\b",
+    "technique": "T1083",
+    "tactic": "discovery"
+   },
+   {
+    "pattern": null,
+    "technique": "T1082",
+    "tactic": "discovery"
+   }
+  ],
+  "script_from_staging": [
+   {
+    "pattern": "cscript|wscript|\\.vbs\\b",
+    "technique": "T1059.005",
+    "tactic": "execution"
+   },
+   {
+    "pattern": "\\.js\\b",
+    "technique": "T1059.007",
+    "tactic": "execution"
+   },
+   {
+    "pattern": "\\.ps1\\b",
+    "technique": "T1059.001",
+    "tactic": "execution"
+   },
+   {
+    "pattern": "\\.bat\\b|\\.cmd\\b",
+    "technique": "T1059.003",
+    "tactic": "execution"
+   },
+   {
+    "pattern": null,
+    "technique": "T1059",
+    "tactic": "execution"
+   }
+  ]
+ }
+}

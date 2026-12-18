@@ -1,0 +1,5 @@
+{
+ "1": "The attacker ran their own code, stole secrets, or caused damage on the server. They already control it and can steal data, move deeper into the network, or lock the files.",
+ "2": "The attacker got a foothold or tried to gain more power, or tried to hide from security tools. They can come back at any time and take full control of the server.",
+ "3": "The attacker only tested the server or looked around. They know what the server is and can use that to plan a real attack."
+}
