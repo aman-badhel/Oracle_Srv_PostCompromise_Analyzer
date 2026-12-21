@@ -193,8 +193,8 @@ def behaviour_impact(family, tool, sentence=None):
 # activities.
 ATTACK_STAGES = [
     ("Getting in",
-     "Getting the attacker's code onto the server and running it: downloads, payloads, command-and-control and web shell / OS command injection.",
-     ["payload_download", "payload_run", "dropped_binary", "c2_beacon", "webshell_placement", "in_memory_code"]),
+     "Getting the attacker's code onto the server and running it: downloads, staged scripts, payloads, command-and-control and web shell / OS command injection.",
+     ["payload_download", "script_from_staging", "payload_run", "dropped_binary", "c2_beacon", "webshell_placement", "in_memory_code"]),
     ("Maintaining access",
      "Making sure the attacker can come back: scheduled tasks, services, Run keys, new accounts, tunnels and other "
      "ways back in.",
@@ -255,7 +255,7 @@ KIND_IMPACT = {
     ("defense_evasion", "T1562.001"): "Defender skips the attacker's files and folders, or parts of it are off. "
                                       "Their tools can run with no block and no alert.",
     ("defense_evasion", "T1562.004"): "The firewall lets in connections it blocked before, such as remote logins. The "
-                                      "attacker can reach the server directly, without the web site.",
+                                      "attacker can reach the server directly on the opened ports.",
     ("defense_evasion", "T1070.001"): "The event logs are wiped. What the attacker did before is harder to trace.",
 }
 
@@ -264,7 +264,7 @@ KIND_IMPACT = {
 # pattern it matches, or to the last row when it matches none, and the row's name is followed by the names of the
 # tools seen in its lines, such as "Print Spooler Abuse (PrintSpoofer)". A tool name of None is matched but not
 # shown. An impact or tactic of None means the activity's own. A row with no lines is not shown.
-CHECK_IMPACT = ("The attacker checked whether the website's account can be turned into SYSTEM. A yes usually comes "
+CHECK_IMPACT = ("The attacker checked whether the oracle.exe account can be turned into SYSTEM. A yes usually comes "
                 "just before one of these tools is run.")
 SPLIT_BY_TOOL = {
     "privilege_escalation_tool": [
@@ -837,7 +837,66 @@ def summary_sections(hosts, cmds):
 
 
 
-def write_html(hosts, commands, tactics, techniques, manifest, path):
+def load_hunting_leads(dataset):
+    """Read hunting_leads.csv written by analyze.py; return list of dicts, empty when missing."""
+    p = dataset / "hunting_leads.csv"
+    if not p.exists():
+        return []
+    return list(G.read_csv(p))
+
+
+def _risk_badge(row):
+    """HTML risk badge for a hunting lead row based on ML score, signing and company."""
+    ml = float(row.get("avg_ml_score") or 0)
+    signed = row.get("is_process_file_signed", "1") == "1"
+    has_company = bool(row.get("company_name", "").strip())
+    if ml >= 20 or (not signed and not has_company):
+        return "<span class='badge hi'>High</span>"
+    if ml >= 10 or not signed:
+        return "<span class='badge med'>Medium</span>"
+    return "<span class='badge lo'>Low</span>"
+
+
+def hunting_leads_section(leads, e):
+    """HTML for the Hunting Leads section — rare processes oracle.exe spawned globally."""
+    if not leads:
+        return []
+    out = ["<section id='hunting'><h2>Hunting Leads</h2>",
+           "<p class='note'>Processes spawned by oracle.exe seen at 5 or fewer customers globally "
+           "(threshold: rare_process_customers). Sorted by average Sophos ML score. "
+           "Unsigned binaries with no known vendor and high ML scores are highest priority for manual review. "
+           "Every row is a process name seen across all Sophos customers in this window — not just your intrusion set.</p>",
+           "<div class='scroll'><table class='hlt'><thead><tr>"
+           "<th>Risk</th><th>Process</th><th>Company</th><th class='num'>Signed</th>"
+           "<th class='num' title='Average Sophos ML score'>ML</th>"
+           "<th class='num' title='Average PUA score'>PUA</th>"
+           "<th class='num' title='Minimum global reputation'>Rep</th>"
+           "<th class='num'>Events</th><th class='num'>Customers</th><th class='num'>Hosts</th>"
+           "<th>Sample command line</th></tr></thead><tbody>"]
+    for row in leads:
+        ml = float(row.get("avg_ml_score") or 0)
+        pua = float(row.get("avg_pua_score") or 0)
+        rep = row.get("min_global_rep", "")
+        signed = row.get("is_process_file_signed", "1") == "1"
+        signed_cell = "<span class='ok'>&#10003;</span>" if signed else "<span class='none'>&#10007;</span>"
+        ml_cls = " class='hi-num'" if ml >= 20 else (" class='med-num'" if ml >= 10 else "")
+        sample = e(row.get("sample_cmdline", "")[:200])
+        badge = _risk_badge(row)
+        out.append(f"<tr><td>{badge}</td><td class='mono'>{e(row.get('process_name',''))}</td>"
+                   f"<td class='soft'>{e(row.get('company_name',''))}</td>"
+                   f"<td class='num'>{signed_cell}</td>"
+                   f"<td class='num'{ml_cls}>{ml:.1f}</td>"
+                   f"<td class='num'>{pua:.1f}</td>"
+                   f"<td class='num'>{e(str(rep))}</td>"
+                   f"<td class='num'>{e(row.get('event_count',''))}</td>"
+                   f"<td class='num'>{e(row.get('customer_count',''))}</td>"
+                   f"<td class='num'>{e(row.get('host_count',''))}</td>"
+                   f"<td class='mono small'>{sample}</td></tr>")
+    out.append("</tbody></table></div></section>")
+    return out
+
+
+def write_html(hosts, commands, tactics, techniques, manifest, path, dataset=None):
     """A one-page summary for management. Every command line is in the CSV."""
     start, end = manifest["window_start_utc"], manifest["window_end_utc"]
     servers = list(hosts.values())
@@ -989,17 +1048,39 @@ def write_html(hosts, commands, tactics, techniques, manifest, path):
             cust = customers(hs)
             ranks = "".join(f" data-{k}='{rank[k][id(r)]}'" for k in keys)
             mitre = "".join(f"<span class='ta'><small>{e(ref)}</small> {e(name)}</span>" for ref, name in r["tactics"]) or "–"
+            # Per-server detail: hostname, blocked/case/MDR, first seen
+            srv_rows = []
+            for k, h in sorted(c["servers"].items(), key=lambda kh: kh[1]["hostname"].lower()):
+                on = c["on"][k]
+                first = min(on["times"])[:16] if on["times"] else ""
+                last = max(on["times"])[:16] if on["times"] else ""
+                bl_cls = "bl-yes" if h["blocked"] == "yes" else "bl-no"
+                bl_txt = "Blocked" if h["blocked"] == "yes" else "Not blocked"
+                case_cls = "case-yes" if h["case_created"] == "yes" else ""
+                case_txt = "Case created" if h["case_created"] == "yes" else "No case"
+                mdr_cls = "mdr-yes" if h.get("mdr") == "yes" else ""
+                mdr_txt = "MDR" if h.get("mdr") == "yes" else ""
+                times_txt = f"{first}" + (f" – {last}" if last != first else "")
+                mdr_cell = f"<td class='{mdr_cls}'>{mdr_txt}</td>" if mdr_txt else "<td></td>"
+                srv_rows.append(f"<tr><td>{e(h['hostname'])}</td><td class='{bl_cls}'>{bl_txt}</td>"
+                                f"<td class='{case_cls}'>{case_txt}</td>{mdr_cell}"
+                                f"<td>{e(times_txt)}</td></tr>")
+            srv_detail = ""
+            if srv_rows:
+                summary_txt = f"{len(c['servers'])} server{'s' if len(c['servers']) != 1 else ''}"
+                srv_detail = (f"<details class='srv-detail'><summary>{summary_txt}</summary>"
+                              f"<table class='srv-tbl'>{''.join(srv_rows)}</table></details>")
             out.append(f"<tr data-spread='{spread_of[id(r)]}' data-order='{order_of[id(r)]}'{ranks}>"
                        f"<td class='num rank'>{n}</td><td class='act'><b>{e(label(r))}</b></td>"
                        f"<td class='tac'>{tier_chip(C.TIER[r['family']])}<span class='desc'>{e(activity_name(r['family']))}</span></td>"
                        f"<td class='mitre'>{mitre}</td>"
                        f"<td class='imp'>{e(behaviour_impact(r['family'], r['tool'], r['sentence']))}</td>"
-                       f"<td class='cmdcell'>{line}<span class='desc'>{e(c['kit_note'] or c['note'])}</span></td>"
+                       f"<td class='cmdcell'>{line}<span class='desc'>{e(c['kit_note'] or c['note'])}</span>{srv_detail}</td>"
                        f"<td class='num'>{count_cell(len(hs), top_spread, C.TIER[r['family']])}</td><td class='num'>{cust:,}</td></tr>")
         out.append("</tbody></table></div>")
     out.append("</section>")
-    out.append(f"<details class='sources'><summary>Data sources</summary><p>Sophos data lake: commands started by IIS "
-               f"Oracle database server processes, and our detections on those servers, {e(start)} to {e(end)} UTC.</p></details>")
+    out.append(f"<details class='sources'><summary>Data sources</summary><p>Sophos data lake: commands started by "
+               f"oracle.exe processes (CVE-2026-127507 post-compromise), and our detections on those servers, {e(start)} to {e(end)} UTC.</p></details>")
 
     # The look of report.html: Inter, a white page, a sticky section bar and ruled tables, with colour for the
     # stages (rose, amber, slate) and the protection outcomes (green, blue, red). Each colour has its name beside it.
@@ -1096,6 +1177,24 @@ a.ac-row:focus-visible{outline:2px solid var(--case);outline-offset:-2px}
 @media(max-width:760px){.ac-row{grid-template-columns:150px 1fr}.ac-name{font-size:12.5px;padding-left:4px}}
 details.sources{font-size:14px;color:var(--soft);margin:20px 0 0}
 details.sources summary{cursor:pointer;width:max-content}
+details.srv-detail{margin-top:8px}
+details.srv-detail summary{font-size:12.5px;color:var(--soft);cursor:pointer;list-style:none;user-select:none}
+details.srv-detail summary::before{content:'▶ ';font-size:10px}
+details.srv-detail[open] summary::before{content:'▼ '}
+table.srv-tbl{width:100%;margin-top:6px;font-size:12.5px;border:none}
+table.srv-tbl td{padding:4px 10px 4px 0;border:none;vertical-align:middle;color:var(--soft)}
+table.srv-tbl td:first-child{font-weight:600;color:var(--ink);min-width:120px}
+.bl-yes{color:var(--ok)}.bl-no{color:var(--none)}.case-yes{color:var(--case)}.mdr-yes{color:var(--green)}
+table.hlt{font-size:13.5px}
+table.hlt td{padding:10px 12px 10px 0;vertical-align:top}
+table.hlt th{padding:8px 12px 8px 0}
+.mono{font-family:Consolas,"Cascadia Mono",monospace;font-size:12.5px}
+.small{font-size:12px}
+.soft{color:var(--soft)}
+.ok{color:var(--ok)}.none{color:var(--none)}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap}
+.badge.hi{color:var(--t1);background:var(--t1bg)}.badge.med{color:var(--t2);background:var(--t2bg)}.badge.lo{color:var(--t3);background:var(--t3bg)}
+.hi-num{color:var(--t1);font-weight:700}.med-num{color:var(--t2);font-weight:600}
 .kpis{display:grid;grid-template-columns:repeat(2,minmax(0,260px));gap:14px;margin:28px 0 8px}
 .kpi{border:1px solid var(--rule);border-top:4px solid var(--ink);border-radius:8px;padding:16px 18px}
 .kpi b{display:block;font:700 36px/1.1 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em}
@@ -1107,17 +1206,24 @@ details.sources summary{cursor:pointer;width:max-content}
              f"<div class='kpi'><b>{len(servers):,}</b><span>servers attacked<br>at {customers(servers):,} customers</span></div>"
              f"<div class='kpi'><b>{len(cmds):,}</b><span>distinct command lines<br>run on those servers</span></div>"
              "</div>")
-    nav = "".join(f"<a href='#{i}'>{n}</a>" for i, n in
-                  (("activities", "What attackers did"),
-                   ("stolen", "What is stolen"), ("capabilities", "What attackers can do next"),
-                   ("interesting", "Most interesting command lines")))
+    # Hunting leads section — rare oracle.exe child processes from rarity aggregation query
+    leads = load_hunting_leads(dataset) if dataset else []
+    out += hunting_leads_section(leads, e)
+
+    nav_items = [("activities", "What attackers did"), ("stolen", "What is stolen"),
+                 ("capabilities", "What attackers can do next"), ("interesting", "Most interesting command lines")]
+    if leads:
+        nav_items.append(("hunting", "Hunting Leads"))
+    nav = "".join(f"<a href='#{i}'>{n}</a>" for i, n in nav_items)
     doc = ("<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>"
-           "<meta name='viewport' content='width=device-width,initial-scale=1'><title>Attacks on IIS Oracle database servers</title>"
+           "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+           f"<title>Oracle Post-Compromise Analysis · CVE-2026-127507</title>"
            "<link rel='preconnect' href='https://fonts.googleapis.com'><link rel='preconnect' href='https://fonts.gstatic.com' crossorigin>"
            "<link href='https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600;700&display=swap' rel='stylesheet'>"
            f"<style>{css}</style></head><body>"
-           "<header class='top band'><div class='wrap'><h1>Attacks on customers' IIS Oracle database servers</h1>"
-           f"<p class='sub'>What attackers ran, how far they got and what our protection did · {e(start)} to {e(end)} UTC</p></div></header>"
+           "<header class='top band'><div class='wrap'>"
+           "<h1>Oracle Post-Compromise Analysis · CVE-2026-127507</h1>"
+           f"<p class='sub'>oracle.exe child process activity · {e(start)} to {e(end)} UTC</p></div></header>"
            f"<div class='bar band'><nav>{nav}</nav></div><main class='band'><div class='wrap'>{tiles}{''.join(out)}</div></main>"
            f"<script>{SORT_JS}{CHART_JS}</script></body></html>")
     path.write_text(doc, encoding="utf-8")
@@ -1147,7 +1253,7 @@ def main():
     hosts, commands = collect(dataset, run)
     pre = A.report_prefix(run)
     write_csv(commands, techniques, tactics, out / f"{pre}all_command_lines.csv")
-    write_html(hosts, commands, tactics, techniques, manifest, out / f"{pre}command_lines_summary.html")
+    write_html(hosts, commands, tactics, techniques, manifest, out / f"{pre}command_lines_summary.html", dataset=dataset)
     print(f"{len(commands):,} distinct command lines on {len(hosts):,} servers; wrote {pre}all_command_lines.csv and "
           f"{pre}command_lines_summary.html to {out}")
 

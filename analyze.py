@@ -54,7 +54,6 @@ from pathlib import Path
 
 import classifier as C
 import correlate
-import ai_prescreen
 
 csv.field_size_limit(2**31 - 1)
 
@@ -78,6 +77,8 @@ RARE_SHA_CUSTOMERS = 2
 BURST_SECONDS = 600
 BURST_DISTINCT = 3
 CASE_SEVERITY = 6
+# A process name seen by oracle.exe on this many or fewer customers across all regions is a hunting lead.
+RARE_PROCESS_CUSTOMERS = 5
 STAGING_EXE = re.compile(r"^[a-z]:\\(users\\public|programdata|perflogs|windows\\temp|windows\\tasks|\$recycle\.bin)\\([^\\]+\\)?[^\\]+\.(exe|dll|scr)$"
                          r"|\\appdata\\local\\temp\\[^\\]+\.(exe|scr)$")
 SHELLS = {"cmd.exe", "powershell.exe", "pwsh.exe", "certutil.exe", "mshta.exe", "wscript.exe", "cscript.exe", "rundll32.exe", "bitsadmin.exe"}
@@ -264,9 +265,9 @@ MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", 
 
 
 def report_prefix(run):
-    """The day the run's window ends, as it starts the name of every report file: Dec14_ for a window that ends on 14 December (UTC)."""
-    end = datetime.fromisoformat(json.loads((Path(run) / "dataset" / "manifest.json").read_text(encoding="utf-8"))["window_end_utc"])
-    return f"{MONTHS[end.month - 1]}{end.day:02d}_"
+    """The day the run's window starts, as it starts the name of every report file: Dec14_ for a window that starts on 14 December (UTC)."""
+    start = datetime.fromisoformat(json.loads((Path(run) / "dataset" / "manifest.json").read_text(encoding="utf-8"))["window_start_utc"])
+    return f"{MONTHS[start.month - 1]}{start.day:02d}_"
 
 
 def get_host(hosts, row):
@@ -286,9 +287,6 @@ def build_set(desc_csv, total_rows=0):
     staged = []                              # candidate dropped binaries, kept once their prevalence is known
     started = defaultdict(dict)              # host -> {lower-cased process path: (last time it started, its command line, details)}
     launched = defaultdict(list)             # host -> [(time, command text, command line, details)] for script hosts and loaders
-    # AI pre-screen candidates: endpoints with shell children not caught by regex
-    ai_candidate_rows = defaultdict(list)
-    ai_candidate_meta = {}
     rows = 0
     began = datetime.now(timezone.utc)
     for row in read_csv(desc_csv):
@@ -319,14 +317,6 @@ def build_set(desc_csv, total_rows=0):
         is_staged = (bool(STAGING_EXE.search(path)) and (row.get("parent_process_name") or "").lower() in SHELLS
                      and not C.benign(path))
         if not families and not is_staged:
-            # Collect for AI review if oracle.exe spawned a shell we didn't regex-classify
-            if pname in ai_prescreen.SHELL_PROCESSES:
-                ai_candidate_rows[key].append(row)
-                if key not in ai_candidate_meta:
-                    ai_candidate_meta[key] = {
-                        "customer_id": row["customer_id"], "endpoint_id": row["endpoint_id"],
-                        "hostname": row.get("hostname", ""), "region": row.get("region", ""),
-                    }
             continue
         h = get_host(hosts, row)
         norm = C.normalise(cmd)
@@ -339,8 +329,7 @@ def build_set(desc_csv, total_rows=0):
             h.campaigns[c] += 1
         if is_staged:
             staged.append((key, sha, t, norm, cmd or row.get("process_path"), details))
-    log(f"  {rows:,} oracle process records read in total, {len(hosts):,} servers with any regex activity, "
-        f"{len(ai_candidate_rows):,} candidates for AI review")
+    log(f"  {rows:,} oracle process records read in total, {len(hosts):,} servers with attacker activity")
 
     for key, sha, t, norm, text, details in staged:
         if not sha or len(sha_customers[sha]) <= RARE_SHA_CUSTOMERS:
@@ -376,12 +365,7 @@ def build_set(desc_csv, total_rows=0):
         if h.tier is not None:
             members[key] = h
 
-    # Build ai_candidates dict, excluding endpoints already in the intrusion set
-    ai_candidates = {
-        k: {**ai_candidate_meta[k], "rows": ai_candidate_rows[k]}
-        for k in ai_candidate_rows if k not in members
-    }
-    return members, ai_candidates
+    return members
 
 
 def add_recon_burst(h):
@@ -412,49 +396,6 @@ def sql_chunks(name, placeholder, ids, sql_dir):
         paths.append(p)
     return paths
 
-
-def pid_chunks(sql_path, pids, sql_dir, label):
-    """Fill the sophos_pid list of a SQL template, IDS_PER_QUERY pids per file."""
-    pids = sorted(pids)
-    template = Path(sql_path).read_text(encoding="utf-8")
-    marker = "IN (<SophosPids>)"
-    assert template.count(marker) == 1, f"{sql_path} must contain {marker} once"
-    paths = []
-    for i in range(0, len(pids), IDS_PER_QUERY):
-        chunk = pids[i:i + IDS_PER_QUERY]
-        body = ",\n        ".join(f"'{p}'" for p in chunk if p)
-        p = sql_dir / f"{label}_{i // IDS_PER_QUERY + 1}.sql"
-        p.write_text(template.replace(marker, "IN (\n        " + body + "\n    )"), encoding="utf-8")
-        paths.append(p)
-    return paths
-
-
-def build_ai_members(ai_candidates, classifications):
-    """Create Host objects for endpoints the AI identified as suspicious."""
-    new_members = {}
-    for key, data in ai_candidates.items():
-        endpoint_id = data["endpoint_id"]
-        clf = classifications.get(endpoint_id)
-        if not clf:
-            continue
-        h = Host(data["customer_id"], endpoint_id)
-        h.hostname = data.get("hostname", "")
-        h.region = data.get("region", "")
-        h.tier = clf.get("tier")
-        if h.tier is None:
-            continue
-        t = None
-        for row in data["rows"]:
-            rt = epoch(row.get("time"))
-            if rt and (t is None or rt < t):
-                t = rt
-            h.hostname = h.hostname or row.get("hostname", "")
-            h.region = h.region or row.get("region", "")
-        for fam in (clf.get("families") or []):
-            norm = f"ai:{fam}"
-            h.signals.append((fam, t, norm, clf.get("reasoning", "")[:300], ("", "", "", "")))
-        new_members[key] = h
-    return new_members
 
 
 def mdr_customers(licence_csvs):
@@ -668,6 +609,76 @@ def write_dataset(members, desc_csv, hits_csvs, licence_csvs, out, tech_csvs=(),
 
 
 # --------------------------------------------------------------------------------------------------
+def _write_hunting_leads(raw_csv, out_dir):
+    """Re-aggregate per-region oracle_rare_processes rows and write hunting_leads.csv to out_dir.
+
+    Each region returns one aggregated row per process_name; here we sum counts across regions and
+    keep only process names seen on RARE_PROCESS_CUSTOMERS or fewer distinct customers — these are
+    the low-prevalence entries where oracle.exe spawning that process is unusual enough to investigate.
+    """
+    if not raw_csv.exists():
+        return 0
+    agg = {}  # process_name -> dict of running totals
+    for row in read_csv(raw_csv):
+        key = (row.get("process_name", "").lower(), row.get("company_name", ""), row.get("is_process_file_signed", ""))
+        if key not in agg:
+            agg[key] = {
+                "process_name": row.get("process_name", ""),
+                "company_name": row.get("company_name", ""),
+                "is_process_file_signed": row.get("is_process_file_signed", ""),
+                "event_count": 0,
+                "customer_count": 0,
+                "host_count": 0,
+                "avg_ml_score": [],
+                "avg_pua_score": [],
+                "min_global_rep": [],
+                "sample_cmdline": row.get("sample_cmdline", ""),
+            }
+        a = agg[key]
+        a["event_count"] += int(row.get("event_count") or 0)
+        a["customer_count"] += int(row.get("customer_count") or 0)
+        a["host_count"] += int(row.get("host_count") or 0)
+        try:
+            a["avg_ml_score"].append(float(row["avg_ml_score"]))
+        except (KeyError, ValueError, TypeError):
+            pass
+        try:
+            a["avg_pua_score"].append(float(row["avg_pua_score"]))
+        except (KeyError, ValueError, TypeError):
+            pass
+        try:
+            a["min_global_rep"].append(int(row["min_global_rep"]))
+        except (KeyError, ValueError, TypeError):
+            pass
+        if not a["sample_cmdline"] and row.get("sample_cmdline"):
+            a["sample_cmdline"] = row["sample_cmdline"]
+
+    leads = [a for a in agg.values() if a["customer_count"] <= RARE_PROCESS_CUSTOMERS]
+    leads.sort(key=lambda a: (-(sum(a["avg_ml_score"]) / len(a["avg_ml_score"]) if a["avg_ml_score"] else 0), a["customer_count"]))
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    with open(out_dir / "hunting_leads.csv", "w", encoding="utf-8", newline="") as fo:
+        w = csv.DictWriter(fo, fieldnames=["process_name", "company_name", "is_process_file_signed",
+                                           "avg_ml_score", "avg_pua_score", "min_global_rep",
+                                           "event_count", "customer_count", "host_count", "sample_cmdline"])
+        w.writeheader()
+        for a in leads:
+            w.writerow({
+                "process_name": a["process_name"],
+                "company_name": a["company_name"],
+                "is_process_file_signed": a["is_process_file_signed"],
+                "avg_ml_score": round(sum(a["avg_ml_score"]) / len(a["avg_ml_score"]), 1) if a["avg_ml_score"] else "",
+                "avg_pua_score": round(sum(a["avg_pua_score"]) / len(a["avg_pua_score"]), 1) if a["avg_pua_score"] else "",
+                "min_global_rep": min(a["min_global_rep"]) if a["min_global_rep"] else "",
+                "event_count": a["event_count"],
+                "customer_count": a["customer_count"],
+                "host_count": a["host_count"],
+                "sample_cmdline": a["sample_cmdline"][:400],
+            })
+    return len(leads)
+
+
+# --------------------------------------------------------------------------------------------------
 def parse_window(args):
     fmt = "%Y-%m-%dT%H:%M"
     if args.start or args.end:
@@ -707,37 +718,16 @@ def main():
         log("Step 1 of 4: pulling oracle.exe child processes (depth 1; no dedicated runtime technique)")
         counts["oracle_descendants"] = pull("oracle_descendants", SQL / "oracle_descendants_process_activity.sql", start, end, raw, args.fresh)
 
+        log("Step 1b: pulling oracle process rarity aggregation for hunting leads")
+        counts["oracle_rare_processes"] = pull("oracle_rare_processes", SQL / "oracle_rare_processes.sql", start, end, raw, args.fresh)
+        n_leads = _write_hunting_leads(raw / "oracle_rare_processes.csv", data)
+        log(f"Step 1b: {n_leads:,} rare process names (seen on <= {RARE_PROCESS_CUSTOMERS} customers) written to dataset/hunting_leads.csv")
+
         log("Step 2 of 4: classifying the oracle processes")
-        members, ai_candidates = build_set(raw / "oracle_descendants.csv", sum(counts["oracle_descendants"].values()))
-
-        # Step 2b: pull depth-2 children (oracle.exe → shell → grandchildren) for AI review
-        ai_members = {}
-        if ai_candidates:
-            shell_pids = [row.get("sophos_pid", "") for data in ai_candidates.values()
-                          for row in data["rows"] if row.get("sophos_pid")]
-            log(f"Step 2b: pulling depth-2 children for {len(ai_candidates):,} candidate endpoints "
-                f"({len(shell_pids):,} shell sophos_pids)")
-            depth2_csvs = []
-            if shell_pids:
-                sql_dir = run / "sql"
-                sql_dir.mkdir(exist_ok=True)
-                for i, p in enumerate(pid_chunks(SQL / "oracle_shell_children.sql", shell_pids, sql_dir, "shell_children"), 1):
-                    name = f"shell_children_{i}"
-                    counts[name] = pull(name, p, start, end, raw, args.fresh)
-                    depth2_csvs.append(raw / f"{name}.csv")
-
-            depth2_rows = [row for path in depth2_csvs for row in read_csv(path)]
-            d2_total = sum(sum(counts.get(f"shell_children_{i}", {}).values()) for i in range(1, len(depth2_csvs) + 1))
-            log(f"Step 2b: {d2_total:,} depth-2 rows pulled; running AI pre-screen")
-            log(f"Step 2c: AI pre-screening {len(ai_candidates):,} candidate endpoints")
-            classifications, ai_cost = ai_prescreen.screen(ai_candidates, depth2_rows, log_fn=log)
-            ai_members = build_ai_members(ai_candidates, classifications)
-            log(f"Step 2c: AI found {len(ai_members):,} additional suspicious servers (${ai_cost:.2f})")
-            members.update(ai_members)
+        members = build_set(raw / "oracle_descendants.csv", sum(counts["oracle_descendants"].values()))
 
         tiers = Counter(h.tier for h in members.values())
-        log(f"Intrusion set: {len(members):,} servers (Tier 1 {tiers[1]:,}, Tier 2 {tiers[2]:,}, Tier 3 {tiers[3]:,}) "
-            f"[{len(ai_members):,} found by AI]")
+        log(f"Intrusion set: {len(members):,} servers (Tier 1 {tiers[1]:,}, Tier 2 {tiers[2]:,}, Tier 3 {tiers[3]:,})")
 
         sql_dir = run / "sql"
         sql_dir.mkdir(exist_ok=True)
@@ -782,12 +772,15 @@ def main():
         "created_utc": f"{datetime.now(timezone.utc):%Y-%m-%d %H:%M}",
         "entry_process": ENTRY_PROCESS,
         "queries": {"oracle_descendants": "sql/oracle_descendants_process_activity.sql",
+                    "oracle_rare_processes": "sql/oracle_rare_processes.sql",
                     "intrusion_set_hits": "sql/intrusion_set_hits.sql (one per 2,000 servers, filled in under runs/<window>/sql)",
                     "intrusion_set_techniques": "sql/intrusion_set_techniques.sql (one per 2,000 servers, filled in under runs/<window>/sql)",
                     "customer_licences": "sql/customer_licences.sql (one per 2,000 customers, filled in under runs/<window>/sql)"},
         "rows_per_region": counts,
         "intrusion_set": {"servers": len(members), "tier_1": tiers[1], "tier_2": tiers[2], "tier_3": tiers[3], **stats},
+        "hunting_leads": {"rare_process_names": n_leads, "threshold_customers": RARE_PROCESS_CUSTOMERS},
         "settings": {"periodic_runs": PERIODIC, "rare_sha_customers": RARE_SHA_CUSTOMERS, "case_severity": CASE_SEVERITY,
+                     "rare_process_customers": RARE_PROCESS_CUSTOMERS,
                      "correlate": args.correlate,
                      "recon_burst": f"{BURST_DISTINCT} different commands within {BURST_SECONDS // 60} minutes"},
     }

@@ -45,10 +45,10 @@ def day(d):
 
 
 def label(manifest):
-    """The day the window ends, or the first and last day of a window longer than 24 hours."""
+    """The day the window starts, or the first and last day of a window longer than 24 hours."""
     start = datetime.fromisoformat(manifest["window_start_utc"])
     end = datetime.fromisoformat(manifest["window_end_utc"])
-    return day(end) if end - start <= timedelta(hours=24) else f"{day(start)} - {day(end)}"
+    return day(start) if end - start <= timedelta(hours=24) else f"{day(start)} - {day(end)}"
 
 
 def plural(n, word):
