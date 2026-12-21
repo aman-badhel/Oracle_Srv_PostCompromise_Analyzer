@@ -265,9 +265,9 @@ MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", 
 
 
 def report_prefix(run):
-    """The day the run's window ends, as it starts the name of every report file: Dec14_ for a window that ends on 14 December (UTC)."""
-    end = datetime.fromisoformat(json.loads((Path(run) / "dataset" / "manifest.json").read_text(encoding="utf-8"))["window_end_utc"])
-    return f"{MONTHS[end.month - 1]}{end.day:02d}_"
+    """The day the run's window starts, as it starts the name of every report file: Dec14_ for a window that starts on 14 December (UTC)."""
+    start = datetime.fromisoformat(json.loads((Path(run) / "dataset" / "manifest.json").read_text(encoding="utf-8"))["window_start_utc"])
+    return f"{MONTHS[start.month - 1]}{start.day:02d}_"
 
 
 def get_host(hosts, row):
